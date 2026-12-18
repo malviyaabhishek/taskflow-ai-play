@@ -1,40 +1,39 @@
-# TaskFlow — Event-Sourced Task Management System
+# TaskFlow — Event-Sourced Task Management & Local AI Analytics System
 
-An enterprise-grade, full-stack **Event-Sourced & CQRS** task management workspace built with **Spring Boot 3**, **PostgreSQL**, **Keycloak (OAuth2 / OIDC & JWT)**, and a **React + TypeScript** frontend with real-time Server-Sent Events (SSE) and Dark/Light theme support.
+An enterprise-grade, full-stack **Event-Sourced & CQRS** task management workspace built with **Spring Boot 4**, **Spring AI 2.0 (Local Ollama)**, **PostgreSQL**, **Keycloak (OAuth2 / OIDC & JWT)**, and a **React + TypeScript** frontend featuring real-time Server-Sent Events (SSE), Time-Travel Debugging, streaming AI Retrospectives, and Dark/Light theming.
 
 ---
 
 ## System Architecture
 
-> **Diagram Placeholder:** Save your architecture diagram as `docs/architecture-diagram.jpeg` to display it below.
-
-![TaskFlow System Architecture](docs/architecture-diagram.jpeg)
+![TaskFlow System Architecture](docs/architecture-diagram.png)
 
 ### End-to-End Flow
-1. **Authentication (OIDC / OAuth2):** The React client authenticates users against **Keycloak** via Authorization Code + PKCE and receives a signed **JWT** access token.
-2. **Command Dispatch:** Write operations (`POST /api/tasks`, `PATCH /api/tasks/{id}/status`) send `Bearer` JWTs to Spring Boot.
-3. **Security & Concurrency:** Spring Security validates the JWT and extracts realm roles (`ROLE_ADMIN`, `ROLE_USER`). `TaskCommandHandler` acquires a per-task striped `ReentrantLock`, rehydrates the `TaskAggregate` from historical events, validates transitions via the **Strategy Pattern**, and emits a new versioned domain event.
-4. **Transactional Persistence:** `EventStoreService` atomically appends the immutable JSON event to PostgreSQL (`event_store`) and updates the query snapshot (`task_projections`) inside a single `@Transactional` boundary.
-5. **Real-Time Projection:** Spring's `ApplicationEventPublisher` broadcasts the committed event to `LiveMetricsRegistry` and `EventStreamController` (SSE), streaming live updates to all connected React clients where `useReducer` projects the new UI state.
+1. **Authentication (OIDC / OAuth2):** The React client authenticates users against **Keycloak** via Authorization Code + PKCE and obtains a signed **JWT** access token.
+2. **Command Dispatch:** Write requests (`POST /api/tasks`, `PATCH /api/tasks/{id}/status`) pass `Bearer` JWTs to Spring Boot.
+3. **Security & Striped Concurrency:** Spring Security validates the JWT and extracts realm roles (`ROLE_ADMIN`, `ROLE_USER`). `TaskCommandHandler` extracts the caller's `preferred_username` and roles, acquires a per-task striped `ReentrantLock`, rehydrates `TaskAggregate` from historical events, enforces ownership & workflow rules via `OwnershipWorkflowStrategy`, and emits a versioned domain event tagged with the `actor`.
+4. **Transactional Write & Async Read Projection:**
+   * `EventStoreService` atomically appends the immutable JSON event to the external **PostgreSQL** container (`event_store`) within an ACID `@Transactional` boundary.
+   * Once committed (`TransactionPhase.AFTER_COMMIT`), `TaskProjector` asynchronously updates the `task_projections` read table on a dedicated `ThreadPoolTaskExecutor`.
+5. **Real-Time Projection & Local AI RAG Streaming:**
+   * `EventStreamController` (SSE) streams live events to all connected React clients where `useReducer` projects the board state in real time.
+   * `AiAnalyticsService` (**Spring AI 2.0 `ChatClient`**) retrieves the latest events and live metrics from PostgreSQL as grounded RAG context and streams persona-based retrospectives from **Local Ollama (`llama3.2`)** directly to the React UI.
 
 ---
 
-## Tech Stack
+## Key Features & Concepts Demonstrated
 
-### Backend
-* **Java 21 & Spring Boot 3.x**
-* **Spring Security (OAuth2 Resource Server):** Stateless JWT validation & role-based access control (`@PreAuthorize`).
-* **Spring Data JPA & PostgreSQL 16:** Managed automatically via `spring-boot-docker-compose`.
-* **Concurrency Primitives:**
+* **Event Sourcing & CQRS:** Separates the append-only `event_store` write log from the query-optimized `task_projections` read model.
+* **Local AI Analytics & Event-Log RAG:** Grounded streaming analysis (`GET /api/ai/analyze/stream?persona=...`) powered by **Spring AI 2.0** and local **Ollama (`llama3.2`)** with switchable personas (`Coach`, `Standup Roast`, `Pirate Captain`, `ESPN Commentator`) rendered as live Markdown.
+* **Time-Travel Debugging:** Point-in-time aggregate rehydration (`GET /api/tasks/{taskId}/replay?upToVersion=N`) paired with an interactive timeline slider in React.
+* **Eventual Consistency & Disaster Recovery:** Asynchronous read-model updates (`@TransactionalEventListener` + `@Async`) and an Admin-only rebuild endpoint (`POST /api/tasks/projections/rebuild`) that wipes and reconstructs `task_projections` by replaying all historical events.
+* **JWT Audit Trail & Fine-Grained Authorization:** Every event records the JWT `actor`, and `OwnershipWorkflowStrategy` restricts completing tasks (`DONE`) to the task's `assignee` or a `ROLE_ADMIN`.
+* **Java Concurrency Primitives:**
   * `ConcurrentHashMap` + `ReentrantLock` (striped locking per `taskId`).
   * `ReentrantReadWriteLock` + `AtomicLong` + `volatile` (`LiveMetricsRegistry`).
-  * JPA `@Version` + DB unique constraint `(taskId, version)` for optimistic concurrency control.
-
-### Frontend
-* **React 18 + TypeScript (Vite)**
-* **OIDC Auth:** `oidc-client-ts` & `react-oidc-context`
-* **Event-Sourced UI State:** Pure `useReducer` projection consuming real-time `EventSource` (SSE) streams with idempotency checks.
-* **Theming:** CSS Custom Properties supporting persistent Dark and Light modes.
+  * Custom `ThreadPoolTaskExecutor` (`projectionExecutor`) for background read projections.
+  * DB unique constraint `(taskId, version)` and JPA `@Version` optimistic locking.
+* **50-Thread Concurrency Stress Test:** JUnit 5 test using `ExecutorService` and `CountDownLatch` verifying zero version collisions under simultaneous contention.
 
 ---
 
@@ -42,11 +41,28 @@ An enterprise-grade, full-stack **Event-Sourced & CQRS** task management workspa
 
 | Pattern | Implementation | Purpose |
 | :--- | :--- | :--- |
-| **Event Sourcing & CQRS** | `EventStoreService`, `StoredEventEntity`, `TaskProjectionEntity` | Separates append-only immutable write logs from fast queryable read models. |
-| **Command Pattern** | `TaskCommand`, `CreateTaskCommand`, `MoveTaskCommand` | Encapsulates write intentions as immutable records. |
-| **Strategy Pattern** | `TaskTransitionStrategy` (`OwnershipWorkflowStrategy`) | Decouples workflow status transition rules from command execution. |
-| **Observer / Pub-Sub** | `ApplicationEventPublisher` & `@EventListener` | Decouples persistence from real-time SSE broadcasting and metrics tracking. |
-| **Factory Method** | `TaskCreatedEvent.create(...)`, `TaskStatusChangedEvent.create(...)` | Centralizes event instantiation with UUIDs, timestamps, and version numbers. |
+| **Event Sourcing & CQRS** | `EventStoreService`, `TaskProjector`, `StoredEventEntity`, `TaskProjectionEntity` | Decouples immutable write history from async queryable read views. |
+| **Retrieval-Augmented Generation (RAG)** | `AiAnalyticsService` (`ChatClient`) | Grounds local `llama3.2` prompts with recent `event_store` rows and live telemetry. |
+| **Command Pattern** | `TaskCommand`, `CreateTaskCommand`, `MoveTaskCommand` | Encapsulates write intentions alongside caller security context (`actor`, `actorRoles`). |
+| **Strategy Pattern** | `TaskTransitionStrategy` (`OwnershipWorkflowStrategy`) | Encapsulates workflow transition validation and assignee/admin authorization rules. |
+| **Observer / Pub-Sub** | `ApplicationEventPublisher`, `@EventListener`, `@TransactionalEventListener` | Decouples persistence from async projections, live SSE streaming, and metrics. |
+| **Factory Method** | `TaskCreatedEvent.create(...)`, `TaskStatusChangedEvent.create(...)` | Centralizes event creation with UUIDs, timestamps, actor metadata, and versions. |
+
+---
+
+## Tech Stack
+
+### Backend & AI
+* **Java 21 & Spring Boot 4.x**
+* **Spring AI 2.0 (`spring-ai-starter-model-ollama`):** Streaming `ChatClient` connected to local Ollama (`llama3.2`).
+* **Spring Security (OAuth2 Resource Server):** Stateless JWT validation & `@PreAuthorize` RBAC.
+* **Spring Data JPA & PostgreSQL 16:** Managed automatically via `spring-boot-docker-compose` (pinned to port `5432:5432`).
+
+### Frontend
+* **React 18 + TypeScript (Vite)**
+* **OIDC Auth:** `oidc-client-ts` & `react-oidc-context`
+* **Event-Sourced UI State:** Pure `useReducer` projection consuming `EventSource` (SSE) streams with event ID deduplication.
+* **Streaming AI Markdown & Theming:** Line-buffered `fetch` `ReadableStream` parser + `react-markdown`, with persistent Dark/Light CSS variable themes.
 
 ---
 
@@ -56,28 +72,29 @@ An enterprise-grade, full-stack **Event-Sourced & CQRS** task management workspa
 * **Java 21+**
 * **Docker Desktop** (running)
 * **Node.js 20+**
+* **Ollama** installed locally with `llama3.2` pulled (`ollama pull llama3.2`)
 
 ### 1. Start Backend & Containers
-From the Spring Boot project root, run:
+From the Spring Boot project root:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 *(On Windows: `mvnw.cmd spring-boot:run`)*
 
-Spring Boot Docker Compose will automatically start **PostgreSQL** and **Keycloak** (`http://localhost:8180`).
+Spring Boot Docker Compose automatically starts **PostgreSQL** (`localhost:5432`) and **Keycloak** (`http://localhost:8180`).
 
 ### 2. Configure Keycloak (First-Time Setup)
-1. Open `http://localhost:8180` and sign in with `admin` / `admin`.
-2. Create a new realm named **`taskflow`**.
-3. Create a public client named **`taskflow-ui`** with:
+1. Open `http://localhost:8180` and log in with `admin` / `admin`.
+2. Create a realm named **`taskflow`**.
+3. Create a public client named **`taskflow-ui`**:
    * **Valid redirect URIs:** `http://localhost:5173/*`
    * **Web origins:** `http://localhost:5173`
-4. Create a realm role named **`admin`**, create a user (e.g., `devuser`), set a password, and assign the `admin` role.
-5. Restart the Spring Boot application so it loads the `taskflow` OIDC discovery configuration.
+4. Create a realm role named **`admin`**, create a user (e.g., `devuser`), set a non-temporary password, and assign the `admin` role.
+5. Restart Spring Boot so it fetches the `taskflow` OIDC discovery metadata.
 
 ### 3. Start the React Frontend
-In a separate terminal, navigate to `taskflow-ui`:
+In a separate terminal:
 
 ```bash
 cd taskflow-ui
@@ -85,7 +102,17 @@ npm install
 npm run dev
 ```
 
-Open **`http://localhost:5173`**, log in via Keycloak, and open a second browser tab to watch domain events synchronize across clients in real time.
+Open **`http://localhost:5173`**, log in with Keycloak, toggle between Dark/Light themes, create/move tasks across multiple browser tabs, click **🕒 History** to scrub through task versions, and click **▶ Analyze Events** to stream live AI retrospectives from `llama3.2`.
+
+---
+
+## Running the Concurrency Stress Test
+
+Execute the 50-thread `ExecutorService` + `CountDownLatch` benchmark test:
+
+```bash
+./mvnw test -Dtest=TaskConcurrencyStressTest
+```
 
 ---
 
@@ -93,10 +120,13 @@ Open **`http://localhost:5173`**, log in via Keycloak, and open a second browser
 
 | Method | Endpoint | Auth Required | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/tasks` | Authenticated | Dispatches `CreateTaskCommand` to create a new task. |
-| `PATCH` | `/api/tasks/{taskId}/status` | Authenticated | Dispatches `MoveTaskCommand` to transition task status. |
-| `GET` | `/api/tasks` | Authenticated | Queries the current `task_projections` read model. |
-| `GET` | `/api/tasks/{taskId}/events` | Authenticated | Returns the full ordered event history for a task. |
+| `POST` | `/api/tasks` | Authenticated | Dispatches `CreateTaskCommand` with JWT `actor`. |
+| `PATCH` | `/api/tasks/{taskId}/status` | Authenticated | Dispatches `MoveTaskCommand` (enforces assignee/admin rule for `DONE`). |
+| `GET` | `/api/tasks` | Authenticated | Queries the `task_projections` read model. |
+| `GET` | `/api/tasks/{taskId}/events` | Authenticated | Returns the ordered event audit log for a task. |
+| `GET` | `/api/tasks/{taskId}/replay?upToVersion=N` | Authenticated | Rehydrates and returns the task state at version `N`. |
 | `GET` | `/api/tasks/metrics` | Authenticated | Returns thread-safe live event and task counters. |
-| `POST` | `/api/tasks/metrics/reset` | `ROLE_ADMIN` | Exclusively locks and resets live telemetry metrics. |
-| `GET` | `/api/stream/events` | Public (SSE) | Streams live `TaskEvent` payloads to connected UIs. |
+| `POST` | `/api/tasks/metrics/reset` | `ROLE_ADMIN` | Acquires write lock and resets live telemetry metrics. |
+| `POST` | `/api/tasks/projections/rebuild` | `ROLE_ADMIN` | Wipes `task_projections` and replays `event_store` to rebuild state. |
+| `GET` | `/api/ai/analyze/stream?persona=...` | Authenticated | Streams live Markdown AI insights from Ollama (`llama3.2`) grounded in recent events. |
+| `GET` | `/api/stream/events` | Public (SSE) | Streams live `TaskEvent` payloads to connected browsers. |

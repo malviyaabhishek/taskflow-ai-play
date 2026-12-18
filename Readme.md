@@ -6,7 +6,7 @@ An enterprise-grade, full-stack **Event-Sourced & CQRS** task management workspa
 
 ## System Architecture
 
-![TaskFlow System Architecture](docs/architecture-diagram.png)
+![TaskFlow System Architecture](docs/architecture-diagram.jpeg)
 
 ### End-to-End Flow
 1. **Authentication (OIDC / OAuth2):** The React client authenticates users against **Keycloak** via Authorization Code + PKCE and obtains a signed **JWT** access token.

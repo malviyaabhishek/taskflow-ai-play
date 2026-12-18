@@ -6,18 +6,24 @@ An enterprise-grade, full-stack **Event-Sourced & CQRS** task management workspa
 
 ## System Architecture
 
+> **Setup Note:** Save the two generated diagrams in your repository under `docs/architecture-diagram.png` and `docs/communication-flow.png`.
+
 ![TaskFlow System Architecture](docs/architecture-diagram.jpeg)
 
-### End-to-End Flow
-1. **Authentication (OIDC / OAuth2):** The React client authenticates users against **Keycloak** via Authorization Code + PKCE and obtains a signed **JWT** access token.
-2. **Command Dispatch:** Write requests (`POST /api/tasks`, `PATCH /api/tasks/{id}/status`) pass `Bearer` JWTs to Spring Boot.
-3. **Security & Striped Concurrency:** Spring Security validates the JWT and extracts realm roles (`ROLE_ADMIN`, `ROLE_USER`). `TaskCommandHandler` extracts the caller's `preferred_username` and roles, acquires a per-task striped `ReentrantLock`, rehydrates `TaskAggregate` from historical events, enforces ownership & workflow rules via `OwnershipWorkflowStrategy`, and emits a versioned domain event tagged with the `actor`.
-4. **Transactional Write & Async Read Projection:**
-   * `EventStoreService` atomically appends the immutable JSON event to the external **PostgreSQL** container (`event_store`) within an ACID `@Transactional` boundary.
-   * Once committed (`TransactionPhase.AFTER_COMMIT`), `TaskProjector` asynchronously updates the `task_projections` read table on a dedicated `ThreadPoolTaskExecutor`.
-5. **Real-Time Projection & Local AI RAG Streaming:**
-   * `EventStreamController` (SSE) streams live events to all connected React clients where `useReducer` projects the board state in real time.
-   * `AiAnalyticsService` (**Spring AI 2.0 `ChatClient`**) retrieves the latest events and live metrics from PostgreSQL as grounded RAG context and streams persona-based retrospectives from **Local Ollama (`llama3.2`)** directly to the React UI.
+### End-to-End Communication & Data Payloads
+
+![TaskFlow Communication & Payload Flow](docs/communication-flow.jpeg)
+
+### Flow Breakdown
+1. **Authentication (OIDC / OAuth2 PKCE):** The React client redirects to **Keycloak** (`GET /realms/taskflow/protocol/openid-connect/auth`) and exchanges the authorization code (`POST /token`) for a signed **JWT** containing `sub`, `preferred_username`, and `realm_access.roles`.
+2. **Command Dispatch & Striped Concurrency:** Write requests (`POST /api/tasks`, `PATCH /api/tasks/{id}/status`) pass `Authorization: Bearer <JWT>`. `TaskCommandHandler` extracts the caller's username and roles, acquires a per-task striped `ReentrantLock`, rehydrates `TaskAggregate` from historical events, enforces assignee/admin ownership rules via `OwnershipWorkflowStrategy`, and emits a versioned domain event tagged with the `actor`.
+3. **Transactional Write & Async Read Projection:**
+   * `EventStoreService` atomically appends the immutable JSON event to the external **PostgreSQL** container (`event_store`) inside an ACID `@Transactional` boundary and returns `200 OK { taskId }`.
+   * Once committed (`TransactionPhase.AFTER_COMMIT`), `TaskProjector` asynchronously updates `task_projections` on a dedicated `ThreadPoolTaskExecutor`.
+4. **Real-Time Projection & Time-Travel Replay:**
+   * `EventStreamController` streams `text/event-stream` SSE events (`TaskCreatedEvent`, `TaskStatusChangedEvent`) to all connected React clients where `useReducer` projects the board state in real time.
+   * `GET /api/tasks/{taskId}/replay?upToVersion=N` rehydrates historical events up to version `N` and returns a point-in-time `TaskSnapshotResponse`.
+5. **Local AI RAG Streaming:** `AiAnalyticsService` (**Spring AI 2.0 `ChatClient`**) queries the latest 25 events from `event_store` plus `LiveMetricsRegistry`, sends a grounded prompt to **Local Ollama (`llama3.2`)** (`POST /api/chat`), and streams Markdown tokens back to React via `Flux<String>`.
 
 ---
 

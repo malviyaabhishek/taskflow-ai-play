@@ -1,5 +1,6 @@
 package com.allrounder.expert;
 
+import com.allrounder.expert.cache.config.lock.RedisDistributedLock;
 import com.allrounder.expert.command.CreateTaskCommand;
 import com.allrounder.expert.command.MoveTaskCommand;
 import com.allrounder.expert.domain.model.TaskAggregate;
@@ -7,7 +8,9 @@ import com.allrounder.expert.matrics.LiveMetricsRegistry;
 import com.allrounder.expert.persistence.EventStoreRepository;
 import com.allrounder.expert.service.EventStoreService;
 import com.allrounder.expert.service.TaskCommandHandler;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -22,12 +25,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 @SpringBootTest
 class TaskConcurrencyStressTest {
 
     @Autowired
     private TaskCommandHandler commandHandler;
+
+     @MockitoBean
+     private RedisDistributedLock distributedLock;
+
 
     @Autowired
     private EventStoreService eventStoreService;
@@ -40,6 +48,12 @@ class TaskConcurrencyStressTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @BeforeEach
+    void setUpLocks() {
+        when(distributedLock.tryAcquire(anyString(), any(), any()))
+                .thenReturn("mock-lock-token");
+    }
 
     @Test
     void shouldHandle50ConcurrentUpdatesOnSameTaskWithoutVersionCollisions() throws InterruptedException {

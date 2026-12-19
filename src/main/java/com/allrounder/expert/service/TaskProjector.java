@@ -7,6 +7,7 @@ import com.allrounder.expert.persistence.EventStoreRepository;
 import com.allrounder.expert.persistence.StoredEventEntity;
 import com.allrounder.expert.persistence.TaskProjectionEntity;
 import com.allrounder.expert.persistence.TaskProjectionRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Sort;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -36,11 +37,13 @@ public class TaskProjector {
     @Async("projectionExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @CacheEvict(value = "tasks_board", key = "'all'")
     public void onEventCommitted(TaskEvent event) {
         applyToReadModel(event);
     }
 
     @Transactional
+    @CacheEvict(value = "tasks_board", key = "'all'")
     public int rebuildAllProjections() {
         // 1. Wipe the entire Read Model table
         projectionRepo.deleteAllInBatch();

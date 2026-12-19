@@ -12,6 +12,7 @@ import com.allrounder.expert.service.EventStoreService;
 import com.allrounder.expert.service.TaskCommandHandler;
 import com.allrounder.expert.domain.model.TaskAggregate;
 import com.allrounder.expert.service.TaskProjector;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -92,6 +93,7 @@ public class TaskController {
 
     // --- QUERIES (Read Side) ---
 
+    @Cacheable(value = "tasks_board", key = "'all'")
     @GetMapping
     public List<TaskProjectionEntity> getAllTasks() {
         return projectionRepo.findAll();

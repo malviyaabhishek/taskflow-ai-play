@@ -8,6 +8,7 @@ import com.allrounder.expert.persistence.EventStoreRepository;
 import com.allrounder.expert.persistence.StoredEventEntity;
 import com.allrounder.expert.persistence.TaskProjectionEntity;
 import com.allrounder.expert.persistence.TaskProjectionRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,6 +65,7 @@ public class EventStoreService {
         return TaskAggregate.rehydrate(events);
     }
 
+    @Cacheable(value = "task_replays", key = "#taskId.toString() + ':v' + #upToVersion")
     @Transactional(readOnly = true)
     public TaskAggregate loadAggregateAtVersion(UUID taskId, long upToVersion) {
         List<StoredEventEntity> history = eventRepo

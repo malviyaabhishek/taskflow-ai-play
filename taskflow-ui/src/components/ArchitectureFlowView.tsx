@@ -65,8 +65,8 @@ export function ArchitectureFlowView({ latestEvent }: { latestEvent: any }) {
             </div>
 
             <div className="svg-topology-wrapper">
-                <svg viewBox="0 0 880 420" style={{ width: '100%', minWidth: 740, height: 'auto', display: 'block' }}>
-                    <defs>
+                <svg viewBox="0 0 960 475" style={{ width: '100%', minWidth: 820, height: 'auto', display: 'block' }}>
+                <defs>
                         <marker id="arrow-idle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                             <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
                         </marker>

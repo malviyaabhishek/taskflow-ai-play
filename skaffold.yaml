@@ -12,8 +12,12 @@ build:
       context: ./taskflow-ui
       docker:
         dockerfile: Dockerfile
+    - image: taskflow-gateway
+      context: ./taskflow-gateway
+      docker:
+        dockerfile: Dockerfile
   local:
-    push: false # Automatically runs `kind load docker-image` instead of pushing to Docker Hub
+    push: false
 manifests:
   rawYaml:
     - k8s/01-config.yaml
@@ -24,6 +28,9 @@ manifests:
     - k8s/06-rbac.yaml
     - k8s/07-kafka.yaml
     - k8s/08-tracing.yaml
+    - k8s/09-gateway.yaml
+deploy:
+  kubectl: {}
 portForward:
   - resourceType: service
     resourceName: frontend
@@ -31,7 +38,7 @@ portForward:
     port: 80
     localPort: 5173
   - resourceType: service
-    resourceName: backend
+    resourceName: gateway
     namespace: taskflow
     port: 8080
     localPort: 8080

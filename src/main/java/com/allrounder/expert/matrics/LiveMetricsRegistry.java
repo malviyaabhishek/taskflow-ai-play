@@ -21,7 +21,6 @@ public class LiveMetricsRegistry {
 
     private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
 
-    @EventListener // Observer pattern triggered by EventStoreService
     public void onTaskEvent(TaskEvent event) {
         rwLock.readLock().lock();
         try {
@@ -59,6 +58,15 @@ public class LiveMetricsRegistry {
             lastEventTimestamp = Instant.EPOCH;
         } finally {
             rwLock.writeLock().unlock();
+        }
+    }
+
+    public void recordEvent(TaskEvent event) {
+        totalEventsProcessed.incrementAndGet();
+        if (event instanceof TaskCreatedEvent) {
+            activeTasksCount.incrementAndGet();
+        } else if (event instanceof TaskStatusChangedEvent statusEvent && "DONE".equals(statusEvent.newStatus())) {
+            activeTasksCount.decrementAndGet();
         }
     }
 

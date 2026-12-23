@@ -28,7 +28,6 @@ public class EventStreamController {
         return emitter;
     }
 
-    @EventListener
     public void broadcastEvent(TaskEvent event) {
         for (SseEmitter emitter : emitters) {
             try {

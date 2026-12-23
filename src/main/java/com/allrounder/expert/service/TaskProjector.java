@@ -86,4 +86,10 @@ public class TaskProjector {
             throw new RuntimeException("Failed to deserialize event during rebuild", e);
         }
     }
+
+    @Transactional
+    @org.springframework.cache.annotation.CacheEvict(value = "tasks_board", key = "'all'")
+    public void applyEventFromKafka(TaskEvent event) {
+        applyToReadModel(event);
+    }
 }

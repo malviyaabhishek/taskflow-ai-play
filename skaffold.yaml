@@ -22,6 +22,8 @@ manifests:
     - k8s/04-apps.yaml
     - k8s/05-logging.yaml
     - k8s/06-rbac.yaml
+    - k8s/07-kafka.yaml
+    - k8s/08-tracing.yaml
 portForward:
   - resourceType: service
     resourceName: frontend
@@ -43,3 +45,8 @@ portForward:
     namespace: taskflow
     port: 5601
     localPort: 5601
+  - resourceType: service
+    resourceName: jaeger
+    namespace: taskflow
+    port: 16686
+    localPort: 16686

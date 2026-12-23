@@ -4,9 +4,10 @@ import { taskEventReducer, type Task } from './store/taskEventReducer';
 import { BoardView } from './components/BoardView';
 import { AiWorkspaceView } from './components/AiWorkspaceView';
 import { JvmDiagnosticsView } from './components/JvmDiagnosticsView';
+import { ArchitectureFlowView } from './components/ArchitectureFlowView';
 
 const API_BASE = 'http://localhost:8080/api';
-type ActiveTab = 'board' | 'ai' | 'jvm' | 'events';
+type ActiveTab = 'board' | 'ai' | 'jvm' | 'events' | 'arch';
 
 export default function App() {
   const auth = useAuth();
@@ -14,9 +15,14 @@ export default function App() {
   const [state, dispatch] = useReducer(taskEventReducer, { tasks: {}, eventLog: [] });
   const [isConnected, setIsConnected] = useState(false);
 
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    return (localStorage.getItem('taskflow-theme') as 'light' | 'dark') || 'dark';
+  type ThemeName = 'copilot' | 'dark' | 'light' | 'dracula' | 'nord' | 'solarized';
+
+  const [theme, setTheme] = useState<ThemeName>(() => {
+    return (localStorage.getItem('taskflow-theme') as ThemeName) || 'copilot';
   });
+  // const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+  //   return (localStorage.getItem('taskflow-theme') as 'light' | 'dark') || 'dark';
+  // });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -87,9 +93,19 @@ export default function App() {
 
           <div className="nav-actions">
             <span className="user-badge">@{auth.user.profile.preferred_username || 'devuser'}</span>
-            <button className="btn" onClick={() => setTheme((p) => (p === 'dark' ? 'light' : 'dark'))}>
-              {theme === 'dark' ? '☀️ Light' : '🌙 Dark'}
-            </button>
+            <select
+                className="persona-select"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value as ThemeName)}
+                aria-label="Select UI Theme"
+            >
+              <option value="copilot">🤖 GitHub Copilot Dark</option>
+              <option value="dark">🌑 Midnight Slate</option>
+              <option value="dracula">🧛 Dracula</option>
+              <option value="nord">❄️ Nord Arctic</option>
+              <option value="solarized">🌅 Solarized Light</option>
+              <option value="light">☀️ Clean Light</option>
+            </select>
             <button className="btn" onClick={() => auth.signoutRedirect()}>Logout</button>
           </div>
         </header>
@@ -106,6 +122,9 @@ export default function App() {
           </button>
           <button className={`tab-btn ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>
             📡 Live Event Stream ({state.eventLog.length})
+          </button>
+          <button className={`tab-btn ${activeTab === 'arch' ? 'active' : ''}`} onClick={() => setActiveTab('arch')}>
+            🗺️ Live Architecture Flow
           </button>
         </nav>
 
@@ -124,6 +143,9 @@ export default function App() {
                 : JSON.stringify(state.eventLog, null, 2)}
           </pre>
             </section>
+        )}
+        {activeTab === 'arch' && (
+            <ArchitectureFlowView latestEvent={state.eventLog[0]} />
         )}
       </div>
   );

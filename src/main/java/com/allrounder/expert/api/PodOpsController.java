@@ -2,6 +2,7 @@ package com.allrounder.expert.api;
 
 import com.allrounder.expert.ops.AiJvmDiagnosticsService;
 import com.allrounder.expert.ops.JvmTelemetryService;
+import com.allrounder.expert.ops.KafkaTelemetryService;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
@@ -22,10 +23,14 @@ public class PodOpsController {
     private final JvmTelemetryService jvmService;
     private final AiJvmDiagnosticsService aiDiagnosticsService;
     private final RestClient restClient = RestClient.create();
+    private final KafkaTelemetryService kafkaTelemetryService;
 
-    public PodOpsController(JvmTelemetryService jvmService, AiJvmDiagnosticsService aiDiagnosticsService) {
+    public PodOpsController(JvmTelemetryService jvmService,
+                            AiJvmDiagnosticsService aiDiagnosticsService,
+                            KafkaTelemetryService kafkaTelemetryService) {
         this.jvmService = jvmService;
         this.aiDiagnosticsService = aiDiagnosticsService;
+        this.kafkaTelemetryService = kafkaTelemetryService;
     }
 
     // Internal cluster endpoint called by peer pods (and usable directly)
@@ -75,5 +80,10 @@ public class PodOpsController {
         List<JvmTelemetryService.PodJvmSnapshot> currentSnapshots = getAllBackendPodsJvm();
         AiJvmDiagnosticsService.JvmDiagnosticReport report = aiDiagnosticsService.analyzePods(currentSnapshots);
         return ResponseEntity.ok(report);
+    }
+
+    @GetMapping("/kafka")
+    public KafkaTelemetryService.KafkaClusterSnapshot getKafkaMetrics() {
+        return kafkaTelemetryService.captureKafkaMetrics();
     }
 }

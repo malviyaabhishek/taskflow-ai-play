@@ -5,6 +5,7 @@ import com.allrounder.expert.command.CreateTaskCommand;
 import com.allrounder.expert.command.MoveTaskCommand;
 import com.allrounder.expert.domain.model.TaskAggregate;
 import com.allrounder.expert.matrics.LiveMetricsRegistry;
+import com.allrounder.expert.messaging.KafkaEventBridge;
 import com.allrounder.expert.persistence.EventStoreRepository;
 import com.allrounder.expert.service.EventStoreService;
 import com.allrounder.expert.service.TaskCommandHandler;
@@ -33,9 +34,11 @@ class TaskConcurrencyStressTest {
     @Autowired
     private TaskCommandHandler commandHandler;
 
-     @MockitoBean
-     private RedisDistributedLock distributedLock;
+    @MockitoBean
+    private RedisDistributedLock distributedLock;
 
+    @MockitoBean
+    private KafkaEventBridge kafkaEventBridge;
 
     @Autowired
     private EventStoreService eventStoreService;

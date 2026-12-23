@@ -7,17 +7,63 @@ services:
       - 'POSTGRES_USER=taskflow'
     ports:
       - '5432:5432'
-
-  keycloak:
-    image: 'quay.io/keycloak/keycloak:26.0'
-    command: start-dev
-    environment:
-      - 'KC_BOOTSTRAP_ADMIN_USERNAME=admin'
-      - 'KC_BOOTSTRAP_ADMIN_PASSWORD=admin'
-    ports:
-      - '8180:8080'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U taskflow -d taskflowdb']
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: 'redis:8-alpine'
     ports:
       - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  keycloak:
+    image: 'quay.io/keycloak/keycloak:26.0'
+    command: start-dev --import-realm
+    environment:
+      - 'KC_BOOTSTRAP_ADMIN_USERNAME=admin'
+      - 'KC_BOOTSTRAP_ADMIN_PASSWORD=admin'
+      - 'KC_HOSTNAME=http://localhost:8180'
+      - 'KC_HEALTH_ENABLED=true'
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import
+    ports:
+      - '8180:8080'
+    healthcheck:
+      test: ['CMD-SHELL', 'exec 3<>/dev/tcp/127.0.0.1/9000; echo -e "GET /health/ready HTTP/1.1\r\nhost: localhost\r\nConnection: close\r\n\r\n" >&3; grep -q "UP" <&3']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - 'SPRING_PROFILES_ACTIVE=docker'
+    ports:
+      - '8080:8080'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./taskflow-ui
+      dockerfile: Dockerfile
+    ports:
+      - '5173:80'
+    depends_on:
+      - backend

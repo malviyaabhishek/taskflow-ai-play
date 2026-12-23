@@ -1,0 +1,29 @@
+spring:
+  docker:
+    compose:
+      enabled: false
+  datasource:
+    url: jdbc:postgresql://postgres:5432/taskflowdb
+    username: ${POSTGRES_USER:taskflow}
+    password: ${POSTGRES_PASSWORD:secret}
+  data:
+    redis:
+      host: redis
+      port: 6379
+      timeout: 2s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/taskflow
+          jwk-set-uri: http://keycloak:8080/realms/taskflow/protocol/openid-connect/certs
+  ai:
+    ollama:
+      base-url: http://${OLLAMA_HOST:host.docker.internal}:${OLLAMA_PORT:11434}
+      chat:
+        options:
+          model: llama3.2
+          temperature: 0.7
+  jpa:
+    hibernate:
+      ddl-auto: update

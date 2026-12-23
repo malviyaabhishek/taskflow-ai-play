@@ -54,7 +54,7 @@ public class TaskController {
     @PostMapping
     public ResponseEntity<Map<String, UUID>> createTask(@RequestBody CreateTaskRequest req,
                                                         @AuthenticationPrincipal Jwt jwt) {
-        String actor = jwt.getClaimAsString("preferred_username");
+        String actor = extractUsername(jwt);
         String assignee = (req.assignee() != null && !req.assignee().isBlank()) ? req.assignee() : actor;
         UUID taskId = commandHandler.handle(new CreateTaskCommand(req.title(), assignee, actor));
         return ResponseEntity.ok(Map.of("taskId", taskId));
@@ -65,7 +65,7 @@ public class TaskController {
                                          @RequestBody MoveTaskRequest req,
                                          @AuthenticationPrincipal Jwt jwt,
                                          org.springframework.security.core.Authentication auth) {
-        String actor = jwt.getClaimAsString("preferred_username");
+        String actor = extractUsername(jwt);
         Set<String> roles = auth.getAuthorities().stream()
                 .map(org.springframework.security.core.GrantedAuthority::getAuthority)
                 .collect(java.util.stream.Collectors.toSet());
@@ -124,6 +124,18 @@ public class TaskController {
                 historical.getStatus(),
                 historical.getVersion()
         ));
+    }
+
+    private String extractUsername(Jwt jwt) {
+        String username = jwt.getClaimAsString("preferred_username");
+        if (username != null && !username.isBlank()) {
+            return username;
+        }
+        String email = jwt.getClaimAsString("email");
+        if (email != null && !email.isBlank()) {
+            return email;
+        }
+        return jwt.getSubject(); // Always present in OIDC tokens
     }
 
     // Add this record alongside CreateTaskRequest / MoveTaskRequest in TaskController

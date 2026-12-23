@@ -64,7 +64,7 @@ public class TaskProjector {
     private void applyToReadModel(TaskEvent event) {
         switch (event) {
             case TaskCreatedEvent e -> projectionRepo.save(
-                    new TaskProjectionEntity(e.taskId(), e.title(), e.assignee(), "TODO")
+                    new TaskProjectionEntity(e.taskId(), e.title(), e.assignee(), "TODO", e.occurredAt())
             );
             case TaskStatusChangedEvent e -> {
                 TaskProjectionEntity entity = projectionRepo.findById(e.taskId())

@@ -1,0 +1,24 @@
+spring:
+  docker:
+    compose:
+      enabled: false # Disabled when running inside Docker Compose itself
+  datasource:
+    url: jdbc:postgresql://postgres:5432/taskflowdb
+    username: taskflow
+    password: secret
+  data:
+    redis:
+      host: redis
+      port: 6379
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/taskflow
+          jwk-set-uri: http://keycloak:8080/realms/taskflow/protocol/openid-connect/certs
+  ai:
+    ollama:
+      base-url: http://${OLLAMA_HOST:host.docker.internal}:${OLLAMA_PORT:11434}
+      chat:
+        options:
+          model: llama3.2

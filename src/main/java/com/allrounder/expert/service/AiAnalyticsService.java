@@ -4,6 +4,8 @@ import com.allrounder.expert.matrics.LiveMetricsRegistry;
 import com.allrounder.expert.persistence.EventStoreRepository;
 import com.allrounder.expert.persistence.StoredEventEntity;
 import com.allrounder.expert.persistence.TaskProjectionRepository;
+import com.allrounder.expert.tool.TaskAgentTools;
+import lombok.AllArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -11,6 +13,8 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -20,15 +24,18 @@ public class AiAnalyticsService {
     private final EventStoreRepository eventStoreRepo;
     private final TaskProjectionRepository projectionRepo;
     private final LiveMetricsRegistry metricsRegistry;
+    private final TaskAgentTools taskAgentTools;
 
     public AiAnalyticsService(ChatClient.Builder chatClientBuilder,
                               EventStoreRepository eventStoreRepo,
                               TaskProjectionRepository projectionRepo,
-                              LiveMetricsRegistry metricsRegistry) {
+                              LiveMetricsRegistry metricsRegistry,
+                              TaskAgentTools taskAgentTools) {
         this.chatClient = chatClientBuilder.build();
         this.eventStoreRepo = eventStoreRepo;
         this.projectionRepo = projectionRepo;
         this.metricsRegistry = metricsRegistry;
+        this.taskAgentTools = taskAgentTools;
     }
 
     public Flux<String> streamAnalytics(String persona) {
@@ -70,6 +77,21 @@ public class AiAnalyticsService {
                 .system(systemPrompt)
                 .user(userPrompt)
                 .stream()
+                .content();
+    }
+
+    public String executeGoal(String goal, String username, Set<String> roles) {
+        return chatClient.prompt()
+                .system("""
+                        You are an autonomous TaskFlow Project Agent.
+                        Your job is to achieve the user's goal by calling the available board tools (listCurrentTasks, createTask, moveTaskStatus).
+                        Always inspect current tasks first before moving or duplicating tasks.
+                        After executing the necessary tool calls, provide a concise Markdown summary of every action you took.
+                        """)
+                .user(goal)
+                .tools(taskAgentTools)
+                .toolContext(Map.of("username", username, "roles", roles))
+                .call()
                 .content();
     }
 }

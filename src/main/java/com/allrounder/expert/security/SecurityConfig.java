@@ -30,7 +30,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/stream/**").permitAll() // EventSource in browsers doesn't send custom Auth headers easily
+                        .requestMatchers("/api/stream/**", "/api/ops/local-jvm").permitAll() // EventSource in browsers doesn't send custom Auth headers easily
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

@@ -1,0 +1,45 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: taskflow
+build:
+  artifacts:
+    - image: taskflow-backend
+      context: .
+      docker:
+        dockerfile: Dockerfile
+    - image: taskflow-frontend
+      context: ./taskflow-ui
+      docker:
+        dockerfile: Dockerfile
+  local:
+    push: false # Automatically runs `kind load docker-image` instead of pushing to Docker Hub
+manifests:
+  rawYaml:
+    - k8s/01-config.yaml
+    - k8s/02-data-stores.yaml
+    - k8s/03-keycloak.yaml
+    - k8s/04-apps.yaml
+    - k8s/05-logging.yaml
+    - k8s/06-rbac.yaml
+portForward:
+  - resourceType: service
+    resourceName: frontend
+    namespace: taskflow
+    port: 80
+    localPort: 5173
+  - resourceType: service
+    resourceName: backend
+    namespace: taskflow
+    port: 8080
+    localPort: 8080
+  - resourceType: service
+    resourceName: keycloak
+    namespace: taskflow
+    port: 8080
+    localPort: 8180
+  - resourceType: service
+    resourceName: kibana
+    namespace: taskflow
+    port: 5601
+    localPort: 5601

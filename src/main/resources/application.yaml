@@ -15,3 +15,13 @@ spring:
         options:
           model: llama3.2 # Swap to whichever local model you have pulled (mistral, qwen2.5, etc.)
           temperature: 0.7
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 2s
+      lettuce:
+        pool:
+          enabled: true
+          test-on-borrow: true
+          test-while-idle: true

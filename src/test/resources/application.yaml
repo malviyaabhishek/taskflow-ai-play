@@ -13,3 +13,15 @@ spring:
   kafka:
     listener:
       auto-startup: false
+  cloud:
+    gateway:
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:5173"
+              - "http://localhost:6274"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true

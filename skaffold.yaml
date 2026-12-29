@@ -29,8 +29,11 @@ manifests:
     - k8s/07-kafka.yaml
     - k8s/08-tracing.yaml
     - k8s/09-gateway.yaml
+    - k8s/11-ollama.yaml
 deploy:
-  kubectl: {}
+  kubectl:
+    flags:
+      delete: ["--ignore-not-found=true"]
 portForward:
   - resourceType: service
     resourceName: frontend

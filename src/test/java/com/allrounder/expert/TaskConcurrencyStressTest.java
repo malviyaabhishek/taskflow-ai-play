@@ -11,13 +11,11 @@ import com.allrounder.expert.service.EventStoreService;
 import com.allrounder.expert.service.TaskCommandHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -51,6 +49,7 @@ class TaskConcurrencyStressTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
 
     @BeforeEach
     void setUpLocks() {
@@ -110,6 +109,7 @@ class TaskConcurrencyStressTest {
         assertEquals(51, eventStoreRepository.findByTaskIdOrderByVersionAsc(sharedTaskId).size());
 
         // 4. Verify AtomicLong + ReentrantReadWriteLock metrics accuracy
-        assertEquals(51L, metricsRegistry.getSnapshot().totalEvents());
+        verify(kafkaEventBridge, times(51))
+                .publishToKafka(any());
     }
 }

@@ -6,6 +6,7 @@ import com.allrounder.expert.ops.KafkaTelemetryService;
 import io.fabric8.kubernetes.api.model.Pod;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientBuilder;
+import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -85,5 +86,11 @@ public class PodOpsController {
     @GetMapping("/kafka")
     public KafkaTelemetryService.KafkaClusterSnapshot getKafkaMetrics() {
         return kafkaTelemetryService.captureKafkaMetrics();
+    }
+
+    @Tool(description = "Inspect live JVM Heap memory, Metaspace, Thread States, Stack Depths, " +
+            "and Deadlocks across all Kubernetes backend pods.")
+    public List<JvmTelemetryService.PodJvmSnapshot> inspectKubernetesPodsJvm() {
+        return getAllBackendPodsJvm();
     }
 }

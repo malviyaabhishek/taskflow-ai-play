@@ -43,7 +43,7 @@ public class TaskAgentTools {
             @ToolParam(description = "Username of the assignee (defaults to current user if omitted)") String assignee,
             ToolContext toolContext) {
 
-        String caller = (String) toolContext.getContext().getOrDefault("username", "unknown");
+        String caller = resolveCaller(toolContext);//(String) toolContext.getContext().getOrDefault("username", "unknown");
         String effectiveAssignee = (assignee == null || assignee.isBlank()) ? caller : assignee;
         String auditActor = "ai-agent(for:@" + caller + ")";
 
@@ -57,7 +57,7 @@ public class TaskAgentTools {
             @ToolParam(description = "Target status: TODO, IN_PROGRESS, or DONE") String newStatus,
             ToolContext toolContext) {
 
-        String caller = (String) toolContext.getContext().getOrDefault("username", "unknown");
+        String caller = resolveCaller(toolContext);//(String) toolContext.getContext().getOrDefault("username", "unknown");
         @SuppressWarnings("unchecked")
         Set<String> roles = (Set<String>) toolContext.getContext().getOrDefault("roles", Set.of());
         String auditActor = "ai-agent(for:@" + caller + ")";
@@ -80,7 +80,7 @@ public class TaskAgentTools {
             @ToolParam(description = "Target status: TODO, IN_PROGRESS, or DONE") String newStatus,
             ToolContext toolContext) {
 
-        String caller = (String) toolContext.getContext().getOrDefault("username", "unknown");
+        String caller = resolveCaller(toolContext);//(String) toolContext.getContext().getOrDefault("username", "unknown");
         @SuppressWarnings("unchecked")
         Set<String> roles = (Set<String>) toolContext.getContext().getOrDefault("roles", Set.of());
         String auditActor = "ai-agent(for:@" + caller + ")";
@@ -121,6 +121,21 @@ public class TaskAgentTools {
 
             // 2. Fallback to partial/substring match (e.g. "Test Redis Locks" matches "Test Redis Locks 1")
         }
+    }
+
+    private String resolveCaller(ToolContext toolContext) {
+        if (toolContext != null && toolContext.getContext() != null) {
+            return (String) toolContext.getContext().getOrDefault("username", "mcp-client");
+        }
+        return "mcp-client";
+    }
+
+    @SuppressWarnings("unchecked")
+    private Set<String> resolveRoles(ToolContext toolContext) {
+        if (toolContext != null && toolContext.getContext() != null) {
+            return (Set<String>) toolContext.getContext().getOrDefault("roles", Set.of("ROLE_ADMIN"));
+        }
+        return Set.of("ROLE_ADMIN");
     }
 
 

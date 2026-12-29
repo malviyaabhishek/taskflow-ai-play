@@ -5,9 +5,10 @@ import { BoardView } from './components/BoardView';
 import { AiWorkspaceView } from './components/AiWorkspaceView';
 import { JvmDiagnosticsView } from './components/JvmDiagnosticsView';
 import { ArchitectureFlowView } from './components/ArchitectureFlowView';
+import { McpStudioView } from './components/McpStudioView';
 
 const API_BASE = 'http://localhost:8080/api';
-type ActiveTab = 'board' | 'ai' | 'jvm' | 'events' | 'arch';
+type ActiveTab = 'board' | 'ai' | 'jvm' | 'events' | 'arch' | 'mcp';
 
 export default function App() {
   const auth = useAuth();
@@ -126,6 +127,9 @@ export default function App() {
           <button className={`tab-btn ${activeTab === 'arch' ? 'active' : ''}`} onClick={() => setActiveTab('arch')}>
             🗺️ Live Architecture Flow
           </button>
+          <button className={`tab-btn ${activeTab === 'mcp' ? 'active' : ''}`} onClick={() => setActiveTab('mcp')}>
+            🔌 MCP Studio
+          </button>
         </nav>
 
         {activeTab === 'board' && <BoardView tasks={taskList} token={token} apiBase={API_BASE} />}
@@ -147,6 +151,7 @@ export default function App() {
         {activeTab === 'arch' && (
             <ArchitectureFlowView latestEvent={state.eventLog[0]} />
         )}
+        {activeTab === 'mcp' && <McpStudioView token={token} />}
       </div>
   );
 }

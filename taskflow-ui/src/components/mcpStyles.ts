@@ -1,0 +1,52 @@
+import type React from 'react';
+
+export const mcpStyles = {
+    card: {
+        background: 'rgba(15, 23, 42, 0.85)',
+        border: '1px solid rgba(51, 65, 85, 0.8)',
+        borderRadius: '12px',
+        padding: '18px',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.35)',
+        color: '#f1f5f9',
+    } as React.CSSProperties,
+    input: {
+        background: '#0f172a',
+        border: '1px solid #334155',
+        borderRadius: '8px',
+        padding: '9px 12px',
+        color: '#f8fafc',
+        fontSize: '13px',
+        outline: 'none',
+    } as React.CSSProperties,
+    btnPrimary: {
+        background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+        border: '1px solid #818cf8',
+        borderRadius: '8px',
+        padding: '9px 16px',
+        color: '#ffffff',
+        fontWeight: 600,
+        fontSize: '13px',
+        cursor: 'pointer',
+        whiteSpace: 'nowrap',
+    } as React.CSSProperties,
+    btnSecondary: {
+        background: '#1e293b',
+        border: '1px solid #334155',
+        borderRadius: '8px',
+        padding: '7px 12px',
+        color: '#cbd5e1',
+        fontWeight: 500,
+        fontSize: '12px',
+        cursor: 'pointer',
+    } as React.CSSProperties,
+    pillActive: {
+        background: 'rgba(99, 102, 241, 0.25)',
+        border: '1px solid #818cf8',
+        borderRadius: '8px',
+        padding: '7px 12px',
+        color: '#e0e7ff',
+        fontWeight: 600,
+        fontSize: '12px',
+        cursor: 'pointer',
+    } as React.CSSProperties,
+};

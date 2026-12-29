@@ -14,15 +14,18 @@ spring:
         add-to-simple-url-handler-mapping: true
         cors-configurations:
           '[/**]':
-            allowedOrigins: "http://localhost:5173"
+            allowedOrigins:
+              - "http://localhost:5173"
             allowedMethods: "*"
             allowedHeaders: "*"
+            exposedHeaders:
+              - "Mcp-Session-Id"
+            allowCredentials: true
       routes:
         - id: taskflow-sse
           uri: http://backend:8080
           predicates:
             - Path=/api/stream/**
-
         - id: taskflow-ai
           uri: http://backend:8080
           predicates:
@@ -61,6 +64,10 @@ spring:
               args:
                 name: backendCircuitBreaker
                 fallbackUri: forward:/fallback/backend
+        - id: taskflow-mcp
+          uri: http://backend:8080
+          predicates:
+            - Path=/sse,/mcp,/mcp/**
 
 resilience4j:
   circuitbreaker:

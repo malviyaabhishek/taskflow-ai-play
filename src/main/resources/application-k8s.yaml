@@ -6,6 +6,12 @@ spring:
     url: jdbc:postgresql://postgres:5432/taskflowdb
     username: ${POSTGRES_USER:taskflow}
     password: ${POSTGRES_PASSWORD:secret}
+    hikari:
+      initialization-fail-timeout: 30000
+    jpa:
+      database-platform: org.hibernate.dialect.PostgreSQLDialect
+      hibernate:
+        ddl-auto: update
   data:
     redis:
       host: redis
@@ -19,11 +25,18 @@ spring:
           jwk-set-uri: http://keycloak:8080/realms/taskflow/protocol/openid-connect/certs
   ai:
     ollama:
-      base-url: http://${OLLAMA_HOST:host.docker.internal}:${OLLAMA_PORT:11434}
+      base-url: ${OLLAMA_BASE_URL:http://ollama:11434}
       chat:
         options:
           model: llama3.2
           temperature: 0.7
+    mcp:
+      server:
+        name: taskflow-mcp-server
+        version: 1.0.0
+        protocol: STREAMABLE
+        type: SYNC
+
   jpa:
     hibernate:
       ddl-auto: update
